@@ -181,3 +181,49 @@ test('Period labels strictly reflect frequency: Week 1..N vs Month 1..N', () => 
   const monthlyLabels = generateScheduleLabels(3, false);
   assert.deepEqual(monthlyLabels, ['Month 1', 'Month 2', 'Month 3']);
 });
+
+function recalculateInstallmentStatus(amountDue, amountPaid, dueDate, todayStr) {
+  const due = Number(amountDue) || 0;
+  const paid = Number(amountPaid) || 0;
+  const outstanding = Math.max(0, Math.round((due - paid) * 100) / 100);
+
+  let status = 'pending';
+  if (paid >= due && due > 0) {
+    status = 'paid';
+  } else if (paid > 0 && paid < due) {
+    status = dueDate && dueDate < todayStr ? 'overdue' : 'partially_paid';
+  } else if (paid === 0 && dueDate && dueDate < todayStr) {
+    status = 'overdue';
+  }
+
+  return { status, outstanding };
+}
+
+test('Payment correction recalculates installment status correctly', () => {
+  const today = '2026-11-30';
+
+  // 1. Fully paid installment
+  const paidState = recalculateInstallmentStatus(1100, 1100, '2026-08-03', today);
+  assert.equal(paidState.status, 'paid');
+  assert.equal(paidState.outstanding, 0);
+
+  // 2. Corrected to partial amount when past due date -> overdue
+  const correctedPastDue = recalculateInstallmentStatus(1100, 500, '2026-08-03', today);
+  assert.equal(correctedPastDue.status, 'overdue');
+  assert.equal(correctedPastDue.outstanding, 600);
+
+  // 3. Corrected to partial amount when future due date -> partially_paid
+  const correctedFutureDue = recalculateInstallmentStatus(1100, 500, '2026-12-15', today);
+  assert.equal(correctedFutureDue.status, 'partially_paid');
+  assert.equal(correctedFutureDue.outstanding, 600);
+
+  // 4. Reversed payment (amountPaid = 0) past due date -> overdue
+  const reversedPastDue = recalculateInstallmentStatus(1100, 0, '2026-08-03', today);
+  assert.equal(reversedPastDue.status, 'overdue');
+  assert.equal(reversedPastDue.outstanding, 1100);
+
+  // 5. Reversed payment (amountPaid = 0) future due date -> pending
+  const reversedFutureDue = recalculateInstallmentStatus(1100, 0, '2026-12-15', today);
+  assert.equal(reversedFutureDue.status, 'pending');
+  assert.equal(reversedFutureDue.outstanding, 1100);
+});

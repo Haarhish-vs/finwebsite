@@ -9,6 +9,7 @@ import type {
 import { formatCurrency } from '../../utils/currency';
 import { formatDate, toInputDateFormat } from '../../utils/date';
 import { RecordPaymentModal } from '../payments/RecordPaymentModal';
+import { EditPaymentModal } from '../payments/EditPaymentModal';
 import {
   Calendar,
   ChevronLeft,
@@ -21,6 +22,7 @@ import {
   Phone,
   ArrowUpRight,
   CalendarDays,
+  Edit3,
 } from 'lucide-react';
 
 interface WeeklyCollectionOverviewProps {
@@ -42,6 +44,8 @@ export const WeeklyCollectionOverview: React.FC<WeeklyCollectionOverviewProps> =
 
   // Payment modal state
   const [activeInstallmentForPayment, setActiveInstallmentForPayment] =
+    useState<Installment | null>(null);
+  const [activeInstallmentForEdit, setActiveInstallmentForEdit] =
     useState<Installment | null>(null);
 
   const fetchCollections = useCallback(async (date: Date) => {
@@ -115,6 +119,32 @@ export const WeeklyCollectionOverview: React.FC<WeeklyCollectionOverviewProps> =
       updated_at: '',
     };
     setActiveInstallmentForPayment(inst);
+  };
+
+  const handleOpenEditModal = (item: WeeklyCollectionItem) => {
+    const inst: Installment = {
+      id: item.installment_id,
+      plan_id: '',
+      customer_id: item.customer_id || '',
+      customer_name: item.customer_name,
+      customer: {
+        id: item.customer_id || '',
+        full_name: item.customer_name,
+        phone: item.phone_number,
+      },
+      plan_code: item.plan_code,
+      period_label: `Week ${item.installment_number}`,
+      installment_number: item.installment_number,
+      due_date: item.due_date,
+      amount_due: item.installment_amount,
+      amount_paid: item.amount_paid,
+      outstanding_balance: item.outstanding_balance,
+      status: (item.status || 'pending') as Installment['status'],
+      paid_at: null,
+      created_at: '',
+      updated_at: '',
+    };
+    setActiveInstallmentForEdit(inst);
   };
 
   const handlePaymentSuccess = () => {
@@ -426,18 +456,41 @@ export const WeeklyCollectionOverview: React.FC<WeeklyCollectionOverviewProps> =
                         </td>
                         <td className="px-3.5 py-2.5 text-center">
                           {isPaid ? (
-                            <span className="text-[11px] text-emerald-600 font-semibold flex items-center justify-center gap-1">
-                              <CheckCircle2 className="h-3.5 w-3.5" /> Settled
-                            </span>
+                            <div className="flex items-center justify-center gap-1.5">
+                              <span className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
+                                <CheckCircle2 className="h-3.5 w-3.5" /> Settled
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditModal(item)}
+                                className="px-1.5 py-0.5 bg-slate-100 hover:bg-slate-200 text-[#1E3A8A] font-semibold text-[10px] rounded border border-slate-200 transition-colors inline-flex items-center gap-1"
+                                title="Edit or Revert Payment"
+                              >
+                                <Edit3 className="h-3 w-3" />
+                                <span>Edit</span>
+                              </button>
+                            </div>
                           ) : (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenPaymentModal(item)}
-                              className="px-2.5 py-1 bg-[#1E3A8A] text-white hover:bg-blue-900 font-semibold text-[11px] rounded-lg shadow-xs transition-colors inline-flex items-center gap-1"
-                            >
-                              <span>Collect</span>
-                              <ArrowUpRight className="h-3 w-3" />
-                            </button>
+                            <div className="flex items-center justify-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenPaymentModal(item)}
+                                className="px-2.5 py-1 bg-[#1E3A8A] text-white hover:bg-blue-900 font-semibold text-[11px] rounded-lg shadow-xs transition-colors inline-flex items-center gap-1"
+                              >
+                                <span>Collect</span>
+                                <ArrowUpRight className="h-3 w-3" />
+                              </button>
+                              {item.amount_paid > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditModal(item)}
+                                  className="p-1 bg-slate-100 hover:bg-slate-200 text-[#1E3A8A] rounded border border-slate-200 transition-colors"
+                                  title="Edit or Revert partial payment"
+                                >
+                                  <Edit3 className="h-3 w-3" />
+                                </button>
+                              )}
+                            </div>
                           )}
                         </td>
                       </tr>
@@ -466,6 +519,17 @@ export const WeeklyCollectionOverview: React.FC<WeeklyCollectionOverviewProps> =
           isOpen={true}
           installment={activeInstallmentForPayment}
           onClose={() => setActiveInstallmentForPayment(null)}
+          onSuccess={handlePaymentSuccess}
+        />
+      )}
+
+      {/* Payment Edit / Revert Modal */}
+      {activeInstallmentForEdit && (
+        <EditPaymentModal
+          isOpen={true}
+          installment={activeInstallmentForEdit}
+          loan={null}
+          onClose={() => setActiveInstallmentForEdit(null)}
           onSuccess={handlePaymentSuccess}
         />
       )}

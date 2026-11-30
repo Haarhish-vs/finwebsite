@@ -111,6 +111,15 @@ export interface Installment {
   updated_at: string;
 }
 
+export interface PaymentAuditEntry {
+  action: 'correction' | 'reversal';
+  previous_amount: number;
+  corrected_amount: number;
+  reason: string;
+  admin: string;
+  timestamp: string;
+}
+
 export interface Payment {
   id: string;
   payment_reference: string;
@@ -119,10 +128,12 @@ export interface Payment {
   installment_id: string;
   amount: number;
   payment_date: string;
-  payment_method: 'cash' | 'upi' | 'bank_transfer' | 'cheque' | string;
+  payment_method: 'cash' | 'upi' | 'bank_transfer' | 'cheque' | 'reversed' | string;
   notes: string | null;
   receipt_url: string | null;
   created_at: string;
+  is_reversed?: boolean;
+  audit_trail?: PaymentAuditEntry[];
   customers?: {
     id: string;
     full_name: string;

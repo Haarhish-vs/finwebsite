@@ -5,6 +5,7 @@ import { Badge } from '../../components/common/Badge';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { RecordPaymentModal } from './RecordPaymentModal';
 import { EditInstallmentModal } from './EditInstallmentModal';
+import { EditPaymentModal } from './EditPaymentModal';
 import { loanApi } from '../../api/loans';
 import type { Loan, Installment } from '../../api/types';
 import { formatCurrency } from '../../utils/currency';
@@ -13,6 +14,7 @@ import {
   CreditCard,
   CheckCircle2,
   Edit2,
+  Edit3,
 } from 'lucide-react';
 
 interface LoanDetailsModalProps {
@@ -37,6 +39,10 @@ export const LoanDetailsModal: React.FC<LoanDetailsModalProps> = ({
   const [selectedInstallment, setSelectedInstallment] = useState<Installment | null>(null);
   const [isRecordPaymentOpen, setIsRecordPaymentOpen] = useState(false);
   const [isEditInstallmentOpen, setIsEditInstallmentOpen] = useState(false);
+
+  // Edit / Revert Payment modal
+  const [selectedInstallmentForEditPayment, setSelectedInstallmentForEditPayment] = useState<Installment | null>(null);
+  const [isEditPaymentOpen, setIsEditPaymentOpen] = useState(false);
 
   const fetchLoanDetails = useCallback(async () => {
     if (!loanId) return;
@@ -189,7 +195,9 @@ export const LoanDetailsModal: React.FC<LoanDetailsModalProps> = ({
                   </thead>
                   <tbody className="divide-y divide-slate-100 bg-white">
                     {installments.map((inst) => {
-                      const isSettled = inst.status === 'paid';
+                      const isPaid = inst.status === 'paid';
+                      const isPartial = inst.status === 'partially_paid';
+
                       return (
                         <tr key={inst.id} className="hover:bg-slate-50 transition-colors">
                           <td className="px-3 py-2.5 font-medium text-slate-400">
@@ -225,7 +233,68 @@ export const LoanDetailsModal: React.FC<LoanDetailsModalProps> = ({
                           </td>
                           <td className="px-3 py-2.5 text-right whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1.5">
-                              {!isSettled ? (
+                              {/* PAID INSTALLMENT */}
+                              {isPaid && (
+                                <>
+                                  <span className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
+                                    <CheckCircle2 className="h-3.5 w-3.5" /> Settled
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedInstallmentForEditPayment(inst);
+                                      setIsEditPaymentOpen(true);
+                                    }}
+                                    className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-[#1E3A8A] font-semibold text-[11px] rounded-lg transition-colors inline-flex items-center gap-1 border border-slate-200 shadow-2xs"
+                                    title="Correct or reverse payment"
+                                  >
+                                    <Edit3 className="h-3.5 w-3.5" />
+                                    <span>Edit</span>
+                                  </button>
+                                </>
+                              )}
+
+                              {/* PARTIALLY PAID INSTALLMENT */}
+                              {isPartial && (
+                                <>
+                                  <Button
+                                    size="sm"
+                                    variant="primary"
+                                    className="text-[11px] py-1 px-2"
+                                    onClick={() => {
+                                      setSelectedInstallment(inst);
+                                      setIsRecordPaymentOpen(true);
+                                    }}
+                                  >
+                                    Collect
+                                  </Button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedInstallmentForEditPayment(inst);
+                                      setIsEditPaymentOpen(true);
+                                    }}
+                                    className="p-1 text-slate-500 hover:text-[#1E3A8A] hover:bg-blue-50 border border-slate-200 rounded-lg transition-colors"
+                                    title="Edit / Reverse partial payment"
+                                  >
+                                    <Edit3 className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedInstallment(inst);
+                                      setIsEditInstallmentOpen(true);
+                                    }}
+                                    className="p-1 text-slate-400 hover:text-slate-700 rounded"
+                                    title="Edit installment date/amount"
+                                  >
+                                    <Edit2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </>
+                              )}
+
+                              {/* PENDING OR OVERDUE INSTALLMENT */}
+                              {!isPaid && !isPartial && (
                                 <>
                                   <Button
                                     size="sm"
@@ -250,10 +319,6 @@ export const LoanDetailsModal: React.FC<LoanDetailsModalProps> = ({
                                     <Edit2 className="h-3.5 w-3.5" />
                                   </button>
                                 </>
-                              ) : (
-                                <span className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1 justify-end">
-                                  <CheckCircle2 className="h-3.5 w-3.5" /> Settled
-                                </span>
                               )}
                             </div>
                           </td>
@@ -282,7 +347,7 @@ export const LoanDetailsModal: React.FC<LoanDetailsModalProps> = ({
         }}
       />
 
-      {/* Edit Installment Modal */}
+      {/* Edit Installment (Terms) Modal */}
       <EditInstallmentModal
         isOpen={isEditInstallmentOpen}
         onClose={() => {
@@ -290,6 +355,21 @@ export const LoanDetailsModal: React.FC<LoanDetailsModalProps> = ({
           setSelectedInstallment(null);
         }}
         installment={selectedInstallment}
+        onSuccess={() => {
+          fetchLoanDetails();
+          onUpdated();
+        }}
+      />
+
+      {/* Edit / Revert Recorded Payment Modal */}
+      <EditPaymentModal
+        isOpen={isEditPaymentOpen}
+        onClose={() => {
+          setIsEditPaymentOpen(false);
+          setSelectedInstallmentForEditPayment(null);
+        }}
+        installment={selectedInstallmentForEditPayment}
+        loan={loan}
         onSuccess={() => {
           fetchLoanDetails();
           onUpdated();

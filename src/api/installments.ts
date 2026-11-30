@@ -1,5 +1,5 @@
 import { api } from './apiClient';
-import type { Installment, ApiResponse, Payment, PaginationMeta } from './types';
+import type { Installment, ApiResponse, Payment, PaginationMeta, PaymentAuditEntry } from './types';
 
 export interface InstallmentsResult {
   installments: Installment[];
@@ -65,6 +65,42 @@ export const installmentApi = {
 
   getInstallmentPayments: async (installmentId: string) => {
     const res = await api.get<ApiResponse<Payment[]>>(`installments/${installmentId}/payments`);
+    return res.data;
+  },
+
+  correctPayment: async (
+    installmentId: string,
+    payload: {
+      payment_id?: string;
+      corrected_amount: number;
+      payment_date?: string;
+      reason: string;
+    }
+  ) => {
+    const res = await api.post<ApiResponse<{
+      payment: Payment;
+      installment: Installment;
+      isFullyPaid: boolean;
+      isLoanCompleted: boolean;
+      audit: PaymentAuditEntry;
+    }>>(`installments/${installmentId}/correct-payment`, payload);
+    return res.data;
+  },
+
+  reversePayment: async (
+    installmentId: string,
+    payload: {
+      payment_id?: string;
+      reason: string;
+    }
+  ) => {
+    const res = await api.post<ApiResponse<{
+      payment: Payment;
+      installment: Installment;
+      isFullyPaid: boolean;
+      isLoanCompleted: boolean;
+      audit: PaymentAuditEntry;
+    }>>(`installments/${installmentId}/reverse-payment`, payload);
     return res.data;
   },
 };
