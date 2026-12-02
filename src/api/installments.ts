@@ -14,7 +14,16 @@ export const installmentApi = {
     page?: number;
     limit?: number;
   }): Promise<InstallmentsResult> => {
-    const res = await api.get<ApiResponse<Installment[] | { installments: Installment[]; pagination: PaginationMeta }>>('installments', params);
+    const queryParams = params
+      ? {
+          plan_id: params.planId,
+          customer_id: params.customerId,
+          status: params.status,
+          page: params.page,
+          limit: params.limit,
+        }
+      : undefined;
+    const res = await api.get<ApiResponse<Installment[] | { installments: Installment[]; pagination: PaginationMeta }>>('installments', queryParams);
     if (Array.isArray(res.data)) {
       return {
         installments: res.data,
@@ -75,6 +84,7 @@ export const installmentApi = {
       corrected_amount: number;
       payment_date?: string;
       reason: string;
+      replace_all?: boolean;
     }
   ) => {
     const res = await api.post<ApiResponse<{

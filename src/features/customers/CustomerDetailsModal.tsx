@@ -380,7 +380,12 @@ export const CustomerDetailsModal: React.FC<CustomerDetailsModalProps> = ({
                               {formatCurrency(inst.amount_due)}
                             </td>
                             <td className="px-3 py-2 text-right font-semibold text-emerald-600">
-                              {formatCurrency(inst.amount_paid)}
+                              <div>{formatCurrency(inst.amount_paid)}</div>
+                              {inst.amount_paid > 0 && inst.paid_at && (
+                                <div className="text-[10px] font-normal text-slate-400">
+                                  {formatDate(inst.paid_at)}
+                                </div>
+                              )}
                             </td>
                             <td className="px-3 py-2 text-center">
                               <Badge

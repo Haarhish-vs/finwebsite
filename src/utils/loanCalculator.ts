@@ -142,6 +142,8 @@ export function calculateLoanClient({
   const isWeekly = frequency === 'weekly';
   const durationInMonths = n > 0 ? (isWeekly ? weeksToMonths(n) : n) : 0;
 
+  // Simple Interest: Total Interest = Principal * (Monthly Rate / 100) * Duration in Months
+  // For weekly loans, duration is converted from weeks to months first
   const monthlyInterest = roundToTwo(p * (r / 100));
   const totalInterest = roundToTwo(p * (r / 100) * durationInMonths);
   const totalRepayment = roundToTwo(p + totalInterest);

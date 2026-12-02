@@ -35,6 +35,7 @@ export const EditPaymentModal: React.FC<EditPaymentModalProps> = ({
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loadingPayments, setLoadingPayments] = useState(false);
   const [targetPayment, setTargetPayment] = useState<Payment | null>(null);
+  const [replaceAll, setReplaceAll] = useState(true);
 
   // Form Fields
   const [correctedAmount, setCorrectedAmount] = useState<string>('');
@@ -57,16 +58,27 @@ export const EditPaymentModal: React.FC<EditPaymentModalProps> = ({
       const list = await installmentApi.getInstallmentPayments(instId);
       setPayments(list || []);
 
-      // Select latest active (non-reversed) payment
-      const active = (list || []).find((p) => p.payment_method !== 'reversed') || list?.[0] || null;
+      // Select all active (non-reversed) payments
+      const activeList = (list || []).filter(
+        (p) => p.payment_method !== 'reversed' && !p.is_reversed
+      );
+      const active = activeList[0] || list?.[0] || null;
       setTargetPayment(active);
+      setReplaceAll(activeList.length > 1);
 
-      if (active) {
+      if (activeList.length > 1 && installment) {
+        setCorrectedAmount(String(installment.amount_paid));
+        setPaymentDate(toInputDateFormat(new Date(active.payment_date)));
+      } else if (active) {
         setCorrectedAmount(String(active.amount));
         setPaymentDate(toInputDateFormat(new Date(active.payment_date)));
       } else if (installment) {
         setCorrectedAmount(String(installment.amount_paid));
-        setPaymentDate(toInputDateFormat(new Date()));
+        setPaymentDate(
+          installment.paid_at
+            ? toInputDateFormat(new Date(installment.paid_at))
+            : toInputDateFormat(new Date())
+        );
       }
     } catch (err: any) {
       setErrorMessage(err.message || 'Failed to fetch payment details.');
@@ -86,7 +98,14 @@ export const EditPaymentModal: React.FC<EditPaymentModalProps> = ({
 
   if (!isOpen || !installment) return null;
 
-  const previousPaid = targetPayment ? Number(targetPayment.amount) : installment.amount_paid;
+  const activePayments = payments.filter((p) => p.payment_method !== 'reversed' && !p.is_reversed);
+  const hasMultipleActive = activePayments.length > 1;
+  const previousPaid =
+    hasMultipleActive && replaceAll
+      ? installment.amount_paid
+      : targetPayment
+      ? Number(targetPayment.amount)
+      : installment.amount_paid;
   const scheduledDue = installment.amount_due;
   const customerName = installment.customer_name || loan?.customer_name || 'Borrower';
   const planCode = installment.plan_code || loan?.plan_code || 'Loan Plan';
@@ -135,8 +154,9 @@ export const EditPaymentModal: React.FC<EditPaymentModalProps> = ({
       await installmentApi.correctPayment(installment.id, {
         payment_id: targetPayment?.id,
         corrected_amount: parseFloat(correctedAmount),
-        payment_date: paymentDate ? new Date(paymentDate).toISOString() : undefined,
+        payment_date: paymentDate ? `${paymentDate}T00:00:00.000Z` : undefined,
         reason: reason.trim(),
+        replace_all: hasMultipleActive ? replaceAll : false,
       });
 
       onSuccess();
@@ -154,10 +174,19 @@ export const EditPaymentModal: React.FC<EditPaymentModalProps> = ({
     setIsSubmitting(true);
     setErrorMessage(null);
     try {
-      await installmentApi.reversePayment(installment.id, {
-        payment_id: targetPayment?.id,
-        reason: reason.trim(),
-      });
+      if (hasMultipleActive && replaceAll) {
+        for (const p of activePayments) {
+          await installmentApi.reversePayment(installment.id, {
+            payment_id: p.id,
+            reason: reason.trim(),
+          });
+        }
+      } else {
+        await installmentApi.reversePayment(installment.id, {
+          payment_id: targetPayment?.id,
+          reason: reason.trim(),
+        });
+      }
 
       onSuccess();
       onClose();
@@ -323,6 +352,56 @@ export const EditPaymentModal: React.FC<EditPaymentModalProps> = ({
         {/* 4. Edit Form Fields (Active when not in confirmation dialog) */}
         {confirmationStep === 'none' && (
           <div className="space-y-3.5">
+            {hasMultipleActive && (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-2">
+                <div className="font-semibold text-amber-900">
+                  {activePayments.length} active payments recorded on this installment (Total: {formatCurrency(installment.amount_paid)})
+                </div>
+                <label className="flex items-center gap-2 text-amber-800 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={replaceAll}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setReplaceAll(checked);
+                      if (checked) {
+                        setCorrectedAmount(String(installment.amount_paid));
+                      } else if (targetPayment) {
+                        setCorrectedAmount(String(targetPayment.amount));
+                      }
+                    }}
+                    className="rounded border-amber-400 text-[#1E3A8A] focus:ring-[#1E3A8A]"
+                  />
+                  <span>Replace all receipts so total paid equals the corrected amount below</span>
+                </label>
+                {!replaceAll && (
+                  <div>
+                    <label className="block text-[11px] font-semibold text-amber-900 mb-1">
+                      Select Receipt to Edit / Reverse
+                    </label>
+                    <select
+                      value={targetPayment?.id || ''}
+                      onChange={(e) => {
+                        const found = activePayments.find((p) => p.id === e.target.value) || null;
+                        setTargetPayment(found);
+                        if (found) {
+                          setCorrectedAmount(String(found.amount));
+                          setPaymentDate(toInputDateFormat(new Date(found.payment_date)));
+                        }
+                      }}
+                      className="w-full rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#1E3A8A]"
+                    >
+                      {activePayments.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.payment_reference} — {formatCurrency(p.amount)} ({formatDate(p.payment_date)})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
                 label="Corrected Payment Amount (₹) *"

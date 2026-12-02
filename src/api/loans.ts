@@ -54,7 +54,16 @@ export const loanApi = {
   },
 
   getLoans: async (params?: { search?: string; status?: string; customerId?: string; page?: number; limit?: number }): Promise<LoansResult> => {
-    const res = await api.get<ApiResponse<Loan[] | { loans: Loan[]; pagination: PaginationMeta }>>('loans', params);
+    const queryParams = params
+      ? {
+          search: params.search,
+          status: params.status,
+          customer_id: params.customerId,
+          page: params.page,
+          limit: params.limit,
+        }
+      : undefined;
+    const res = await api.get<ApiResponse<Loan[] | { loans: Loan[]; pagination: PaginationMeta }>>('loans', queryParams);
     // Backend returns data: [ ... ], pagination: { ... } or data: { loans: [ ... ], pagination: { ... } }
     if (Array.isArray(res.data)) {
       return {

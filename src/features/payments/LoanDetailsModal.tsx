@@ -213,7 +213,12 @@ export const LoanDetailsModal: React.FC<LoanDetailsModalProps> = ({
                             {formatCurrency(inst.amount_due)}
                           </td>
                           <td className="px-3 py-2.5 text-right font-semibold text-emerald-600">
-                            {formatCurrency(inst.amount_paid)}
+                            <div>{formatCurrency(inst.amount_paid)}</div>
+                            {inst.amount_paid > 0 && inst.paid_at && (
+                              <div className="text-[10px] font-normal text-slate-400">
+                                {formatDate(inst.paid_at)}
+                              </div>
+                            )}
                           </td>
                           <td className="px-3 py-2.5 text-center">
                             <Badge
@@ -307,6 +312,19 @@ export const LoanDetailsModal: React.FC<LoanDetailsModalProps> = ({
                                   >
                                     Collect
                                   </Button>
+                                  {inst.amount_paid > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedInstallmentForEditPayment(inst);
+                                        setIsEditPaymentOpen(true);
+                                      }}
+                                      className="p-1 text-slate-500 hover:text-[#1E3A8A] hover:bg-blue-50 border border-slate-200 rounded-lg transition-colors"
+                                      title="Edit / Reverse recorded payment"
+                                    >
+                                      <Edit3 className="h-3.5 w-3.5" />
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
                                     onClick={() => {

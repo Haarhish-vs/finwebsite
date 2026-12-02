@@ -5,6 +5,7 @@ import { Input } from '../../components/common/Input';
 import { installmentApi } from '../../api/installments';
 import type { Installment } from '../../api/types';
 import { formatCurrency } from '../../utils/currency';
+import { toInputDateFormat } from '../../utils/date';
 import { AlertCircle, Calendar } from 'lucide-react';
 
 interface EditInstallmentModalProps {
@@ -27,7 +28,13 @@ export const EditInstallmentModal: React.FC<EditInstallmentModalProps> = ({
 
   useEffect(() => {
     if (installment && isOpen) {
-      setDueDate(installment.due_date || '');
+      const rawDate = installment.due_date || '';
+      const normalizedDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
+        ? rawDate
+        : rawDate
+        ? toInputDateFormat(new Date(rawDate))
+        : '';
+      setDueDate(normalizedDate);
       setAmountDue(String(installment.amount_due));
       setError(null);
     }
